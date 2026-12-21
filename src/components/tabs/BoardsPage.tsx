@@ -21,6 +21,7 @@ import BoardGame from "../boards/BoardGame";
 import { TreeStateProvider } from "../common/TreeStateContext";
 import Puzzles from "../puzzles/Puzzles";
 import { BoardTab } from "./BoardTab";
+import { LiveFeedSync } from "./LiveFeedSync";
 import ConfirmChangesModal from "./ConfirmChangesModal";
 import NewTabHome from "./NewTabHome";
 
@@ -312,6 +313,7 @@ function BoardTabPanel({ tab, closing }: { tab: Tab; closing: boolean }) {
   return (
     <TreeStateProvider id={tab.value}>
       {!closing && <AnalysisAutoSave tab={tab} />}
+      {!closing && <LiveFeedSync tab={tab} />}
       {panel}
     </TreeStateProvider>
   );
