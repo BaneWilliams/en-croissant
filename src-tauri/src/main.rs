@@ -12,6 +12,7 @@ mod vision;
 
 mod fs;
 mod lexer;
+mod live_feed;
 mod oauth;
 mod opening;
 mod pgn;
@@ -300,6 +301,8 @@ fn main() {
             }
             #[cfg(not(target_os = "linux"))]
             app.manage(sound::SoundServerPort(0));
+
+            live_feed::start_live_feed_server(app.handle().clone());
 
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_cli::init())?;
