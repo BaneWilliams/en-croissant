@@ -53,7 +53,8 @@ import "mantine-datatable/styles.css";
 import "@/styles/global.css";
 
 import { commands } from "./bindings";
-import { handleDeepLink, openCommandLineFile } from "./utils/launch";
+import type { LiveFeedEvent } from "./state/liveFeed";
+import { handleDeepLink, handleLiveFeedEvent, openCommandLineFile } from "./utils/launch";
 
 const colorSchemeManager = localStorageColorSchemeManager({
   key: "mantine-color-scheme",
@@ -173,6 +174,9 @@ function useAppStartup() {
       const unlistenFile = await listen<string>("open-cli-file", ({ payload }) => {
         void openCommandLineFile(payload, setTabs, setActiveTab, navigateToBoard);
       });
+      const unlistenLiveFeed = await listen<LiveFeedEvent>("live-feed", ({ payload }) => {
+        void handleLiveFeedEvent(payload, setTabs, setActiveTab, navigateToBoard);
+      });
 
       try {
         const matches = await getMatches();
@@ -207,6 +211,7 @@ function useAppStartup() {
 
       return () => {
         unlistenFile();
+        unlistenLiveFeed();
         if (detach) detach();
         if (unlistenDeepLink) unlistenDeepLink();
       };
