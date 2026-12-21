@@ -1,5 +1,8 @@
 import { notifications } from "@mantine/notifications";
 import { error } from "@tauri-apps/plugin-log";
+import { getDefaultStore } from "jotai";
+import { tabsAtom } from "@/state/atoms";
+import { LIVE_TAB_NAME, type LiveFeedEvent, liveFeedAtom, liveTabIdAtom } from "@/state/liveFeed";
 import { parsePGN } from "./chess";
 import { openFile } from "./files";
 import { getGameFromUrl } from "./import";
@@ -102,3 +105,41 @@ export const handleDeepLink = async (
         }
     }
 };
+
+let liveFeedSeq = 0;
+let creatingLiveTab: Promise<void> | null = null;
+
+/** Records a live feed event and makes sure a tab exists to show it. */
+export async function handleLiveFeedEvent(
+    event: LiveFeedEvent,
+    setTabs: React.Dispatch<React.SetStateAction<Tab[]>>,
+    setActiveTab: React.Dispatch<React.SetStateAction<string | null>>,
+    navigateToBoard: () => Promise<unknown>,
+) {
+    const store = getDefaultStore();
+    liveFeedSeq += 1;
+    store.set(liveFeedAtom, { ...event, seq: liveFeedSeq });
+
+    const liveId = store.get(liveTabIdAtom);
+    const exists = store
+        .get(tabsAtom)
+        .some((tab) => tab.value === liveId && tab.type === "analysis");
+    if (exists || creatingLiveTab) return;
+
+    creatingLiveTab = (async () => {
+        try {
+            const id = await createTab({
+                tab: { name: LIVE_TAB_NAME, type: "analysis" },
+                setTabs,
+                setActiveTab,
+            });
+            store.set(liveTabIdAtom, id);
+            await navigateToBoard();
+        } catch (e) {
+            error(`Failed to open live feed tab: ${e}`);
+        } finally {
+            creatingLiveTab = null;
+        }
+    })();
+    await creatingLiveTab;
+}
