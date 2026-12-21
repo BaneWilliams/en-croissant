@@ -1,7 +1,7 @@
 import { notifications } from "@mantine/notifications";
 import { error } from "@tauri-apps/plugin-log";
 import { getDefaultStore } from "jotai";
-import { tabsAtom } from "@/state/atoms";
+import { enginesAtom, tabEngineSettingsFamily, tabFamily, tabsAtom } from "@/state/atoms";
 import { LIVE_TAB_NAME, type LiveFeedEvent, liveFeedAtom, liveTabIdAtom } from "@/state/liveFeed";
 import { parsePGN } from "./chess";
 import { openFile } from "./files";
@@ -124,6 +124,9 @@ export async function handleLiveFeedEvent(
     const exists = store
         .get(tabsAtom)
         .some((tab) => tab.value === liveId && tab.type === "analysis");
+    if (exists && liveId && event.type === "reset") {
+        void prepareLiveTab(liveId);
+    }
     if (exists || creatingLiveTab) return;
 
     creatingLiveTab = (async () => {
@@ -134,6 +137,7 @@ export async function handleLiveFeedEvent(
                 setActiveTab,
             });
             store.set(liveTabIdAtom, id);
+            await prepareLiveTab(id);
             await navigateToBoard();
         } catch (e) {
             error(`Failed to open live feed tab: ${e}`);
@@ -142,4 +146,27 @@ export async function handleLiveFeedEvent(
         }
     })();
     await creatingLiveTab;
+}
+
+/** Shows the Analysis panel in the live tab and turns on the first engine in the list. */
+async function prepareLiveTab(tabId: string) {
+    const store = getDefaultStore();
+    store.set(tabFamily(tabId), "analysis");
+
+    // The engine list is read from disk at startup; give it a moment if it isn't in yet.
+    let engines = store.get(enginesAtom);
+    for (let i = 0; !engines && i < 20; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        engines = store.get(enginesAtom);
+    }
+    const engine = engines?.find((e) => e.loaded);
+    if (!engine) return;
+
+    const settings = tabEngineSettingsFamily({
+        tab: tabId,
+        engineId: engine.id,
+        defaultSettings: engine.type === "local" ? engine.settings || [] : undefined,
+        defaultGo: engine.go ?? undefined,
+    });
+    store.set(settings, { ...store.get(settings), enabled: true });
 }
